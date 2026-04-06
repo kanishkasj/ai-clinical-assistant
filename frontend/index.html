@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Clinical Assistant</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f0f4f8; color: #1a202c; min-height: 100vh; }
+
+  /* NAV */
+  nav { background: #1a56db; color: white; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; height: 56px; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+  .nav-brand { font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+  .nav-brand span { font-size: 22px; }
+  .nav-status { font-size: 12px; background: rgba(255,255,255,0.2); padding: 4px 12px; border-radius: 20px; }
+  .nav-status.online { background: rgba(52,211,153,0.3); }
+
+  /* LAYOUT */
+  .container { max-width: 1100px; margin: 0 auto; padding: 24px 16px; }
+  .grid { display: grid; grid-template-columns: 300px 1fr; gap: 20px; }
+  @media(max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+
+  /* TABS */
+  .tabs { display: flex; gap: 4px; margin-bottom: 20px; background: white; padding: 6px; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+  .tab { flex: 1; padding: 10px; border: none; background: transparent; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer; color: #64748b; transition: all .15s; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .tab:hover { background: #f1f5f9; color: #1a202c; }
+  .tab.active { background: #1a56db; color: white; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* CARDS */
+  .card { background: white; border-radius: 16px; padding: 20px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); margin-bottom: 16px; }
+  .card-title { font-size: 14px; font-weight: 600; color: #374151; margin-bottom: 14px; display: flex; align-items: center; gap-8px; }
+  .card-title span { margin-right: 8px; font-size: 16px; }
+
+  /* PATIENT SIDEBAR */
+  .patient-info { background: linear-gradient(135deg, #1a56db, #3b82f6); color: white; border-radius: 16px; padding: 20px; margin-bottom: 16px; }
+  .patient-avatar { width: 56px; height: 56px; border-radius: 50%; background: rgba(255,255,255,0.25); display: flex; align-items: center; justify-content: center; font-size: 22px; margin-bottom: 12px; }
+  .patient-name { font-size: 18px; font-weight: 600; }
+  .patient-meta { font-size: 13px; opacity: 0.85; margin-top: 4px; }
+  .patient-id-box { background: rgba(0,0,0,0.15); border-radius: 8px; padding: 8px 12px; margin-top: 12px; font-size: 11px; word-break: break-all; opacity: 0.9; }
+
+  /* FORM ELEMENTS */
+  label { display: block; font-size: 13px; font-weight: 500; color: #374151; margin-bottom: 6px; }
+  input, select { width: 100%; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 10px; font-size: 14px; outline: none; transition: border .15s; background: #f8fafc; }
+  input:focus, select:focus { border-color: #1a56db; background: white; }
+  .form-group { margin-bottom: 14px; }
+
+  /* BUTTONS */
+  .btn { padding: 11px 20px; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all .15s; display: inline-flex; align-items: center; gap: 8px; }
+  .btn-primary { background: #1a56db; color: white; width: 100%; justify-content: center; }
+  .btn-primary:hover { background: #1e40af; }
+  .btn-primary:disabled { background: #93c5fd; cursor: not-allowed; }
+  .btn-success { background: #059669; color: white; }
+  .btn-success:hover { background: #047857; }
+  .btn-outline { background: white; color: #1a56db; border: 1px solid #1a56db; }
+  .btn-outline:hover { background: #eff6ff; }
+  .btn-sm { padding: 7px 14px; font-size: 13px; }
+
+  /* FILE UPLOAD */
+  .upload-zone { border: 2px dashed #cbd5e1; border-radius: 12px; padding: 32px 20px; text-align: center; cursor: pointer; transition: all .15s; background: #f8fafc; }
+  .upload-zone:hover, .upload-zone.drag { border-color: #1a56db; background: #eff6ff; }
+  .upload-zone.has-file { border-color: #059669; background: #f0fdf4; }
+  .upload-icon { font-size: 36px; margin-bottom: 8px; }
+  .upload-text { font-size: 14px; color: #64748b; }
+  .upload-text strong { color: #1a56db; }
+  .file-name { font-size: 13px; color: #059669; font-weight: 600; margin-top: 8px; }
+
+  /* RESULTS */
+  .result-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-top: 16px; }
+  .result-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+  .badge-blue { background: #dbeafe; color: #1d4ed8; }
+  .badge-green { background: #d1fae5; color: #065f46; }
+  .badge-red { background: #fee2e2; color: #991b1b; }
+  .badge-yellow { background: #fef3c7; color: #92400e; }
+  .badge-purple { background: #ede9fe; color: #5b21b6; }
+
+  .diagnosis-card { background: white; border-radius: 10px; padding: 14px; margin-bottom: 10px; border-left: 4px solid #1a56db; }
+  .diagnosis-title { font-size: 13px; color: #64748b; margin-bottom: 4px; }
+  .diagnosis-value { font-size: 16px; font-weight: 600; color: #1a202c; }
+
+  .finding-item { display: flex; align-items: flex-start; gap: 8px; padding: 8px 0; border-bottom: 1px solid #f1f5f9; font-size: 13px; }
+  .finding-item:last-child { border-bottom: none; }
+  .finding-dot { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; margin-top: 4px; flex-shrink: 0; }
+
+  .med-card { background: #f0fdf4; border-radius: 10px; padding: 12px; margin-bottom: 8px; border: 1px solid #bbf7d0; }
+  .med-name { font-weight: 600; font-size: 14px; color: #065f46; }
+  .med-detail { font-size: 12px; color: #047857; margin-top: 2px; }
+
+  .appt-card { background: #eff6ff; border-radius: 10px; padding: 14px; border: 1px solid #bfdbfe; }
+  .appt-doctor { font-weight: 600; font-size: 15px; color: #1e40af; }
+  .appt-time { font-size: 13px; color: #3b82f6; margin-top: 4px; }
+
+  /* HISTORY */
+  .history-item { background: white; border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; border: 1px solid #e2e8f0; display: flex; align-items: center; gap: 14px; cursor: pointer; transition: all .15s; }
+  .history-item:hover { border-color: #1a56db; box-shadow: 0 2px 8px rgba(26,86,219,0.1); }
+
+  /* MODAL */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 200; align-items: center; justify-content: center; padding: 16px; }
+  .modal-overlay.show { display: flex; }
+  .modal { background: white; border-radius: 20px; width: 100%; max-width: 560px; max-height: 85vh; overflow-y: auto; box-shadow: 0 8px 40px rgba(0,0,0,0.2); }
+  .modal-header { padding: 20px 24px 16px; border-bottom: 1px solid #f1f5f9; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; background: white; z-index: 1; border-radius: 20px 20px 0 0; }
+  .modal-title { font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .modal-close { width: 32px; height: 32px; border: none; background: #f1f5f9; border-radius: 50%; cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center; }
+  .modal-close:hover { background: #e2e8f0; }
+  .modal-body { padding: 20px 24px 24px; }
+  .detail-row { display: flex; justify-content: space-between; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid #f8fafc; gap: 16px; }
+  .detail-row:last-child { border-bottom: none; }
+  .detail-label { font-size: 12px; color: #94a3b8; font-weight: 500; text-transform: uppercase; letter-spacing: .04em; flex-shrink: 0; width: 120px; }
+  .detail-value { font-size: 14px; color: #1a202c; text-align: right; flex: 1; }
+  .history-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+  .history-icon.xray { background: #dbeafe; }
+  .history-icon.lab { background: #d1fae5; }
+  .history-body { flex: 1; }
+  .history-diag { font-weight: 600; font-size: 14px; }
+  .history-date { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+
+  /* LOADING */
+  .loader { display: none; text-align: center; padding: 32px; }
+  .loader.show { display: block; }
+  .spinner { width: 40px; height: 40px; border: 3px solid #e2e8f0; border-top-color: #1a56db; border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loader-text { font-size: 14px; color: #64748b; }
+  .loader-steps { margin-top: 12px; }
+  .loader-step { font-size: 13px; color: #94a3b8; padding: 4px 0; }
+  .loader-step.done { color: #059669; }
+  .loader-step.active { color: #1a56db; font-weight: 500; }
+
+  /* DISCLAIMER */
+  .disclaimer { background: #fef3c7; border: 1px solid #fde68a; border-radius: 10px; padding: 12px 14px; font-size: 12px; color: #92400e; margin-top: 14px; display: flex; gap: 8px; }
+
+  /* TOAST */
+  .toast { position: fixed; bottom: 24px; right: 24px; background: #1a202c; color: white; padding: 12px 20px; border-radius: 12px; font-size: 14px; z-index: 999; opacity: 0; transform: translateY(10px); transition: all .3s; pointer-events: none; }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast.success { background: #059669; }
+  .toast.error { background: #dc2626; }
+
+  .empty-state { text-align: center; padding: 40px 20px; color: #94a3b8; }
+  .empty-state-icon { font-size: 48px; margin-bottom: 12px; }
+  .empty-state-text { font-size: 14px; }
+
+  .confidence-bar { background: #e2e8f0; border-radius: 20px; height: 8px; margin-top: 6px; overflow: hidden; }
+  .confidence-fill { height: 100%; border-radius: 20px; background: linear-gradient(90deg, #059669, #34d399); transition: width 1s ease; }
+
+  .section-divider { font-size: 12px; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: .06em; margin: 16px 0 10px; }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-brand"><span>🏥</span> AI Clinical Assistant</div>
+  <div class="nav-status" id="navStatus">Checking...</div>
+</nav>
+
+<div class="container">
+
+  <!-- PATIENT SETUP -->
+  <div id="setupScreen" class="card" style="max-width:480px;margin:40px auto;">
+    <div style="text-align:center;margin-bottom:20px;">
+      <div style="font-size:48px;margin-bottom:8px;">🏥</div>
+      <h2 style="font-size:22px;font-weight:700;">AI Clinical Assistant</h2>
+      <p style="color:#64748b;font-size:14px;margin-top:6px;">Multi-agent healthcare analysis powered by Gemini AI</p>
+    </div>
+    <div class="form-group">
+      <label>Orchestrator URL</label>
+      <input type="text" id="apiUrl" placeholder="https://ai-clinical-orchestrator-blwm6w4jxa-uc.a.run.app" value="">
+    </div>
+    <div style="border-top:1px solid #e2e8f0;padding-top:16px;margin-top:4px;">
+      <p style="font-size:13px;font-weight:600;color:#374151;margin-bottom:12px;">Register as new patient or use existing ID</p>
+      <div class="form-group"><label>Full Name</label><input type="text" id="setupName" placeholder="e.g. Priya Nair"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div class="form-group"><label>Age</label><input type="number" id="setupAge" placeholder="34"></div>
+        <div class="form-group"><label>Blood Group</label>
+          <select id="setupBlood"><option>B+</option><option>A+</option><option>A-</option><option>B-</option><option>O+</option><option>O-</option><option>AB+</option><option>AB-</option></select>
+        </div>
+      </div>
+      <div class="form-group"><label>Email</label><input type="email" id="setupEmail" placeholder="priya@example.com"></div>
+      <button class="btn btn-primary" onclick="registerPatient()">🚀 Register & Start</button>
+      <div style="text-align:center;margin-top:12px;font-size:13px;color:#64748b;">or</div>
+      <div class="form-group" style="margin-top:10px;margin-bottom:0"><label>Existing Patient ID</label>
+        <div style="display:flex;gap:8px;">
+          <input type="text" id="existingId" placeholder="paste patient UUID here" style="flex:1">
+          <button class="btn btn-outline btn-sm" onclick="useExisting()">Use</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="mainApp" style="display:none;">
+    <div class="grid">
+
+      <!-- SIDEBAR -->
+      <div>
+        <div class="patient-info">
+          <div class="patient-avatar">👤</div>
+          <div class="patient-name" id="sidebarName">Patient</div>
+          <div class="patient-meta" id="sidebarMeta">—</div>
+          <div class="patient-id-box">ID: <span id="sidebarId">—</span></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>📊</span> Quick Stats</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div style="background:#f0f4ff;border-radius:10px;padding:12px;text-align:center;">
+              <div style="font-size:24px;font-weight:700;color:#1a56db;" id="statReports">0</div>
+              <div style="font-size:11px;color:#64748b;margin-top:2px;">Reports</div>
+            </div>
+            <div style="background:#f0fdf4;border-radius:10px;padding:12px;text-align:center;">
+              <div style="font-size:24px;font-weight:700;color:#059669;" id="statAppts">0</div>
+              <div style="font-size:11px;color:#64748b;margin-top:2px;">Appointments</div>
+            </div>
+          </div>
+          <button class="btn btn-outline btn-sm" style="width:100%;margin-top:12px;" onclick="loadHistory()">🔄 Refresh History</button>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>⚡</span> Quick Actions</div>
+          <button class="btn btn-outline btn-sm" style="width:100%;margin-bottom:8px;" onclick="switchTab('xray')">🩻 Analyze X-ray</button>
+          <button class="btn btn-outline btn-sm" style="width:100%;margin-bottom:8px;" onclick="switchTab('report')">📋 Upload Report</button>
+          <button class="btn btn-outline btn-sm" style="width:100%;margin-bottom:8px;" onclick="switchTab('schedule')">📅 Book Appointment</button>
+          <button class="btn btn-sm" style="width:100%;background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;" onclick="signOut()">🚪 Sign Out</button>
+        </div>
+      </div>
+
+      <!-- MAIN CONTENT -->
+      <div>
+        <div class="tabs">
+          <button class="tab active" id="tab-xray" onclick="switchTab('xray')">🩻 X-ray Analysis</button>
+          <button class="tab" id="tab-report" onclick="switchTab('report')">📋 Lab Report</button>
+          <button class="tab" id="tab-schedule" onclick="switchTab('schedule')">📅 Schedule</button>
+          <button class="tab" id="tab-history" onclick="switchTab('history'); loadHistory()">🗂 History</button>
+        </div>
+
+        <!-- X-RAY TAB -->
+        <div class="tab-panel active" id="panel-xray">
+          <div class="card">
+            <div class="card-title"><span>🩻</span> X-ray / Scan Analysis</div>
+            <div class="upload-zone" id="xrayZone" onclick="document.getElementById('xrayFile').click()" ondragover="dragOver(event,'xrayZone')" ondragleave="dragLeave('xrayZone')" ondrop="dropFile(event,'xrayFile','xrayZone')">
+              <div class="upload-icon">🩻</div>
+              <div class="upload-text">Drop your X-ray image here or <strong>click to browse</strong></div>
+              <div class="upload-text" style="font-size:12px;margin-top:4px;">PNG, JPG, JPEG supported</div>
+              <div class="file-name" id="xrayFileName"></div>
+            </div>
+            <input type="file" id="xrayFile" accept="image/*" style="display:none" onchange="fileSelected('xrayFile','xrayZone','xrayFileName')">
+            <button class="btn btn-primary" style="margin-top:14px;" onclick="analyzeXray()">🔍 Analyze X-ray</button>
+          </div>
+
+          <div class="loader" id="xrayLoader">
+            <div class="spinner"></div>
+            <div class="loader-text">Running multi-agent analysis...</div>
+            <div class="loader-steps">
+              <div class="loader-step active" id="xs1">📤 Uploading to Cloud Storage...</div>
+              <div class="loader-step" id="xs2">🩻 X-ray Agent analyzing image...</div>
+              <div class="loader-step" id="xs3">🗂 Fetching patient history...</div>
+              <div class="loader-step" id="xs4">💊 Generating treatment plan...</div>
+              <div class="loader-step" id="xs5">💾 Saving to Firestore...</div>
+            </div>
+          </div>
+
+          <div id="xrayResult"></div>
+        </div>
+
+        <!-- REPORT TAB -->
+        <div class="tab-panel" id="panel-report">
+          <div class="card">
+            <div class="card-title"><span>📋</span> Lab Report / Medical Document</div>
+            <div class="upload-zone" id="reportZone" onclick="document.getElementById('reportFile').click()" ondragover="dragOver(event,'reportZone')" ondragleave="dragLeave('reportZone')" ondrop="dropFile(event,'reportFile','reportZone')">
+              <div class="upload-icon">📄</div>
+              <div class="upload-text">Drop your PDF or image here or <strong>click to browse</strong></div>
+              <div class="upload-text" style="font-size:12px;margin-top:4px;">PDF, PNG, JPG supported</div>
+              <div class="file-name" id="reportFileName"></div>
+            </div>
+            <input type="file" id="reportFile" accept=".pdf,image/*" style="display:none" onchange="fileSelected('reportFile','reportZone','reportFileName')">
+            <button class="btn btn-primary" style="margin-top:14px;" onclick="analyzeReport()">🔍 Analyze Report</button>
+          </div>
+
+          <div class="loader" id="reportLoader">
+            <div class="spinner"></div>
+            <div class="loader-text">Extracting and analyzing report...</div>
+            <div class="loader-steps">
+              <div class="loader-step active" id="rs1">📤 Uploading document...</div>
+              <div class="loader-step" id="rs2">🔍 OCR text extraction (Vision API)...</div>
+              <div class="loader-step" id="rs3">🧠 Gemini analyzing findings...</div>
+              <div class="loader-step" id="rs4">💊 Generating recommendations...</div>
+              <div class="loader-step" id="rs5">💾 Saving to patient history...</div>
+            </div>
+          </div>
+
+          <div id="reportResult"></div>
+        </div>
+
+        <!-- SCHEDULE TAB -->
+        <div class="tab-panel" id="panel-schedule">
+          <div class="card">
+            <div class="card-title"><span>📅</span> Book Appointment</div>
+            <div class="form-group"><label>Doctor Name</label><input type="text" id="schedDoctor" placeholder="Dr. Sarah Mehta" value="Dr. Sarah Mehta"></div>
+            <div class="form-group">
+              <label>Specialty</label>
+              <select id="schedSpecialty">
+                <option>Pulmonology</option><option>Cardiology</option><option>Endocrinology</option>
+                <option>Neurology</option><option>Orthopedics</option><option>General Medicine</option>
+                <option>Radiology</option><option>Oncology</option>
+              </select>
+            </div>
+            <div class="form-group"><label>Preferred Date (optional)</label><input type="datetime-local" id="schedDate"></div>
+            <button class="btn btn-primary" onclick="bookAppointment()">📅 Book Appointment</button>
+          </div>
+          <div id="scheduleResult"></div>
+        </div>
+
+        <!-- HISTORY TAB -->
+        <div class="tab-panel" id="panel-history">
+          <div id="historyContent">
+            <div class="empty-state">
+              <div class="empty-state-icon">🗂</div>
+              <div class="empty-state-text">Click "Refresh History" to load your records</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- DETAIL MODAL -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+  <div class="modal" id="modalBox">
+    <div class="modal-header">
+      <div class="modal-title" id="modalTitle">Details</div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+const API_URL_KEY = 'clinical_api_url';
+const PATIENT_KEY = 'clinical_patient';
+
+// ── HARDCODED API URL — update this with your Cloud Run URL ──────────────
+const DEFAULT_API_URL = 'https://ai-clinical-orchestrator-blwm6w4jxa-uc.a.run.app';
+
+let patient = null;
+let apiBase = DEFAULT_API_URL;
+
+// ── Init ──────────────────────────────────────────────────────────────────
+window.onload = () => {
+  const saved = localStorage.getItem(PATIENT_KEY);
+  const savedUrl = localStorage.getItem(API_URL_KEY) || DEFAULT_API_URL;
+  apiBase = savedUrl;
+  document.getElementById('apiUrl').value = savedUrl;
+  if (saved) {
+    patient = JSON.parse(saved);
+    showApp();
+    checkHealth();
+    loadHistory();
+  }
+};
+
+function checkHealth() {
+  fetch(apiBase + '/')
+    .then(r => r.json())
+    .then(d => {
+      const el = document.getElementById('navStatus');
+      el.textContent = '● Online';
+      el.className = 'nav-status online';
+    })
+    .catch(() => {
+      const el = document.getElementById('navStatus');
+      el.textContent = '○ Offline';
+      el.className = 'nav-status';
+    });
+}
+
+// ── Patient Setup ─────────────────────────────────────────────────────────
+async function registerPatient() {
+  apiBase = document.getElementById('apiUrl').value.trim().replace(/\/$/, '') || DEFAULT_API_URL;
+  if (!apiBase) { toast('Please enter the Orchestrator URL', 'error'); return; }
+
+  const name  = document.getElementById('setupName').value.trim();
+  const age   = document.getElementById('setupAge').value;
+  const email = document.getElementById('setupEmail').value.trim();
+  const blood = document.getElementById('setupBlood').value;
+
+  if (!name || !age || !email) { toast('Please fill in all fields', 'error'); return; }
+
+  try {
+    // Route through orchestrator /create-patient endpoint
+    const r = await fetch(`${apiBase}/create-patient?name=${encodeURIComponent(name)}&age=${age}&email=${encodeURIComponent(email)}&blood_group=${encodeURIComponent(blood)}`, {
+      method: 'POST'
+    });
+    const d = await r.json();
+    if (d.patient_id) {
+      patient = { id: d.patient_id, name, age, email, blood };
+      localStorage.setItem(PATIENT_KEY, JSON.stringify(patient));
+      localStorage.setItem(API_URL_KEY, apiBase);
+      showApp();
+      checkHealth();
+      toast('Patient registered successfully!', 'success');
+    } else {
+      toast('Registration failed: ' + JSON.stringify(d), 'error');
+    }
+  } catch(e) {
+    toast('Error: ' + e.message, 'error');
+  }
+}
+
+async function useExisting() {
+  const id = document.getElementById('existingId').value.trim();
+  apiBase = document.getElementById('apiUrl').value.trim().replace(/\/$/, '') || DEFAULT_API_URL;
+  if (!id) { toast('Please enter a patient ID', 'error'); return; }
+
+  toast('Looking up patient...');
+  try {
+    // Fetch full history which includes the patient record
+    const r = await fetch(`${apiBase}/get-history/${id}`);
+    const d = await r.json();
+
+    if (d.status === 'ok' && d.patient && d.patient.name) {
+      const p = d.patient;
+      patient = {
+        id,
+        name:  p.name  || 'Unknown',
+        age:   p.age   || '-',
+        email: p.email || '-',
+        blood: p.blood_group || '-'
+      };
+    } else {
+      // Patient record missing but ID exists — use minimal info
+      patient = { id, name: 'Patient #' + id.slice(0,8), age: '-', email: '-', blood: '-' };
+      toast('Patient found but profile incomplete', '');
+    }
+
+    localStorage.setItem(PATIENT_KEY, JSON.stringify(patient));
+    localStorage.setItem(API_URL_KEY, apiBase);
+    showApp();
+    checkHealth();
+    loadHistory();
+    toast('Welcome back, ' + patient.name + '!', 'success');
+  } catch(e) {
+    toast('Patient not found: ' + e.message, 'error');
+  }
+}
+
+function showApp() {
+  document.getElementById('setupScreen').style.display = 'none';
+  document.getElementById('mainApp').style.display = 'block';
+  document.getElementById('sidebarName').textContent = patient.name;
+  document.getElementById('sidebarMeta').textContent = `Age ${patient.age} · Blood ${patient.blood}`;
+  document.getElementById('sidebarId').textContent = patient.id;
+}
+
+// ── Sign Out ──────────────────────────────────────────────────────────────
+function signOut() {
+  if (!confirm('Sign out? Your patient ID is saved — you can sign back in anytime.')) return;
+  localStorage.removeItem(PATIENT_KEY);
+  patient = null;
+  document.getElementById('mainApp').style.display = 'none';
+  document.getElementById('setupScreen').style.display = 'block';
+  document.getElementById('setupName').value = '';
+  document.getElementById('setupAge').value = '';
+  document.getElementById('setupEmail').value = '';
+  document.getElementById('xrayResult').innerHTML = '';
+  document.getElementById('reportResult').innerHTML = '';
+  document.getElementById('scheduleResult').innerHTML = '';
+  toast('Signed out successfully');
+}
+
+// ── Tab switching ─────────────────────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  document.getElementById('panel-' + name).classList.add('active');
+}
+
+// ── File upload helpers ───────────────────────────────────────────────────
+function fileSelected(inputId, zoneId, nameId) {
+  const file = document.getElementById(inputId).files[0];
+  if (file) {
+    document.getElementById(zoneId).classList.add('has-file');
+    document.getElementById(nameId).textContent = '✓ ' + file.name;
+  }
+}
+function dragOver(e, zoneId) { e.preventDefault(); document.getElementById(zoneId).classList.add('drag'); }
+function dragLeave(zoneId) { document.getElementById(zoneId).classList.remove('drag'); }
+function dropFile(e, inputId, zoneId) {
+  e.preventDefault();
+  document.getElementById(zoneId).classList.remove('drag');
+  const file = e.dataTransfer.files[0];
+  if (file) {
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    document.getElementById(inputId).files = dt.files;
+    const zoneEl = document.getElementById(zoneId);
+    zoneEl.classList.add('has-file');
+    const nameId = inputId === 'xrayFile' ? 'xrayFileName' : 'reportFileName';
+    document.getElementById(nameId).textContent = '✓ ' + file.name;
+  }
+}
+
+// ── Loader helpers ────────────────────────────────────────────────────────
+function loaderStep(prefix, step) {
+  for (let i = 1; i <= 5; i++) {
+    const el = document.getElementById(prefix + i);
+    if (!el) continue;
+    if (i < step) { el.className = 'loader-step done'; el.textContent = '✓ ' + el.textContent.replace('✓ ', ''); }
+    else if (i === step) el.className = 'loader-step active';
+    else el.className = 'loader-step';
+  }
+}
+
+// ── X-ray Analysis ────────────────────────────────────────────────────────
+async function analyzeXray() {
+  const file = document.getElementById('xrayFile').files[0];
+  if (!file) { toast('Please select an X-ray image first', 'error'); return; }
+
+  document.getElementById('xrayLoader').classList.add('show');
+  document.getElementById('xrayResult').innerHTML = '';
+
+  const steps = ['xs1','xs2','xs3','xs4','xs5'];
+  let step = 1;
+  const interval = setInterval(() => { if (step <= 5) loaderStep('xs', step++); }, 2500);
+
+  const form = new FormData();
+  form.append('file', file);
+
+  try {
+    const r = await fetch(`${apiBase}/analyze-xray?patient_id=${patient.id}`, { method: 'POST', body: form });
+    const d = await r.json();
+    clearInterval(interval);
+    loaderStep('xs', 6);
+    setTimeout(() => {
+      document.getElementById('xrayLoader').classList.remove('show');
+      document.getElementById('xrayResult').innerHTML = renderXrayResult(d);
+      loadHistory();
+    }, 500);
+  } catch(e) {
+    clearInterval(interval);
+    document.getElementById('xrayLoader').classList.remove('show');
+    toast('Analysis failed: ' + e.message, 'error');
+  }
+}
+
+function renderXrayResult(d) {
+  const x = d.xray_analysis || d;
+  const t = d.treatment_recommendations || {};
+  const conf = Math.round((x.confidence || 0) * 100);
+  const sevColor = { normal: 'badge-green', mild: 'badge-yellow', moderate: 'badge-yellow', severe: 'badge-red' }[x.severity] || 'badge-blue';
+
+  let findings = (x.findings || []).map(f => `<div class="finding-item"><div class="finding-dot"></div><div>${f}</div></div>`).join('');
+  let meds = (t.medications || []).map(m => `<div class="med-card"><div class="med-name">💊 ${m.name}</div><div class="med-detail">${m.dosage} · ${m.duration}</div></div>`).join('');
+  let plan = (t.treatment_plan || []).map((s,i) => `<div class="finding-item"><div class="finding-dot" style="background:#1a56db"></div><div>${s}</div></div>`).join('');
+
+  return `
+  <div class="result-box">
+    <div class="result-header">
+      <span class="badge badge-blue">🩻 X-ray Analysis</span>
+      <span class="badge ${sevColor}">${(x.severity||'').toUpperCase()}</span>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
+      <div class="diagnosis-card">
+        <div class="diagnosis-title">Primary Diagnosis</div>
+        <div class="diagnosis-value">${x.diagnosis || 'N/A'}</div>
+      </div>
+      <div class="diagnosis-card" style="border-left-color:#059669;">
+        <div class="diagnosis-title">Confidence</div>
+        <div class="diagnosis-value">${conf}%</div>
+        <div class="confidence-bar"><div class="confidence-fill" style="width:${conf}%"></div></div>
+      </div>
+    </div>
+
+    ${findings ? `<div class="section-divider">Findings</div>${findings}` : ''}
+    ${x.affected_region ? `<div class="section-divider">Affected Region</div><p style="font-size:13px;color:#374151;">${x.affected_region}</p>` : ''}
+    ${x.recommendation ? `<div class="section-divider">Recommendation</div><p style="font-size:13px;color:#374151;padding:10px;background:#f0f4ff;border-radius:8px;">${x.recommendation}</p>` : ''}
+
+    ${meds || plan ? `
+    <div class="section-divider" style="margin-top:20px;">Treatment Plan</div>
+    ${plan}
+    ${meds ? `<div class="section-divider">Medications</div>${meds}` : ''}
+    ` : ''}
+
+    ${d.message ? `<div style="background:#f0f4ff;border-radius:10px;padding:14px;margin-top:14px;font-size:14px;color:#1e40af;">💬 ${d.message}</div>` : ''}
+
+    <div class="disclaimer">⚠️ ${t.disclaimer || 'Consult a licensed physician before following these recommendations.'}</div>
+
+    <button class="btn btn-success btn-sm" style="margin-top:14px;" onclick="switchTab('schedule')">📅 Book Appointment</button>
+  </div>`;
+}
+
+// ── Report Analysis ───────────────────────────────────────────────────────
+async function analyzeReport() {
+  const file = document.getElementById('reportFile').files[0];
+  if (!file) { toast('Please select a report file first', 'error'); return; }
+
+  document.getElementById('reportLoader').classList.add('show');
+  document.getElementById('reportResult').innerHTML = '';
+
+  let step = 1;
+  const interval = setInterval(() => { if (step <= 5) loaderStep('rs', step++); }, 3000);
+
+  const form = new FormData();
+  form.append('file', file);
+
+  try {
+    const r = await fetch(`${apiBase}/upload-report?patient_id=${patient.id}`, { method: 'POST', body: form });
+    const d = await r.json();
+    clearInterval(interval);
+    loaderStep('rs', 6);
+    setTimeout(() => {
+      document.getElementById('reportLoader').classList.remove('show');
+      document.getElementById('reportResult').innerHTML = renderReportResult(d);
+      loadHistory();
+    }, 500);
+  } catch(e) {
+    clearInterval(interval);
+    document.getElementById('reportLoader').classList.remove('show');
+    toast('Analysis failed: ' + e.message, 'error');
+  }
+}
+
+function renderReportResult(d) {
+  const r = d.report_analysis || d;
+  const t = d.treatment_recommendations || {};
+  const sevColor = { low: 'badge-green', medium: 'badge-yellow', high: 'badge-red' }[r.severity] || 'badge-blue';
+
+  let abnorm = (r.abnormalities || []).map(a => `<div class="finding-item"><div class="finding-dot"></div><div>${a}</div></div>`).join('');
+  let meds = (t.medications || []).map(m => `<div class="med-card"><div class="med-name">💊 ${m.name}</div><div class="med-detail">${m.dosage} · ${m.duration}</div></div>`).join('');
+
+  return `
+  <div class="result-box">
+    <div class="result-header">
+      <span class="badge badge-green">📋 Report Analysis</span>
+      <span class="badge ${sevColor}">${(r.severity||'').toUpperCase()}</span>
+    </div>
+
+    <div class="diagnosis-card">
+      <div class="diagnosis-title">Diagnosis</div>
+      <div class="diagnosis-value">${r.diagnosis || 'N/A'}</div>
+    </div>
+
+    ${r.summary ? `<div class="section-divider">Summary</div><p style="font-size:13px;color:#374151;line-height:1.6;">${r.summary}</p>` : ''}
+    ${abnorm ? `<div class="section-divider">Abnormal Findings</div>${abnorm}` : ''}
+    ${r.recommendations ? `<div class="section-divider">Recommendations</div><p style="font-size:13px;padding:10px;background:#f0fdf4;border-radius:8px;color:#065f46;">${r.recommendations}</p>` : ''}
+    ${meds ? `<div class="section-divider">Suggested Medications</div>${meds}` : ''}
+
+    ${d.message ? `<div style="background:#f0f4ff;border-radius:10px;padding:14px;margin-top:14px;font-size:14px;color:#1e40af;">💬 ${d.message}</div>` : ''}
+
+    <div class="disclaimer">⚠️ ${t.disclaimer || 'Consult a licensed physician before following these recommendations.'}</div>
+    <button class="btn btn-success btn-sm" style="margin-top:14px;" onclick="switchTab('schedule')">📅 Book Appointment</button>
+  </div>`;
+}
+
+// ── Schedule ──────────────────────────────────────────────────────────────
+async function bookAppointment() {
+  const doctor    = document.getElementById('schedDoctor').value.trim();
+  const specialty = document.getElementById('schedSpecialty').value;
+  const date      = document.getElementById('schedDate').value;
+
+  if (!doctor) { toast('Please enter a doctor name', 'error'); return; }
+
+  let url = `${apiBase}/schedule?patient_id=${patient.id}&doctor=${encodeURIComponent(doctor)}&specialty=${encodeURIComponent(specialty)}`;
+  if (date) url += `&preferred_date=${encodeURIComponent(new Date(date).toISOString())}`;
+
+  try {
+    const r = await fetch(url, { method: 'POST' });
+    const d = await r.json();
+    document.getElementById('scheduleResult').innerHTML = `
+    <div class="result-box" style="margin-top:16px;">
+      <div class="result-header"><span class="badge badge-blue">📅 Appointment Confirmed</span></div>
+      <div class="appt-card">
+        <div class="appt-doctor">👨‍⚕️ ${d.doctor || doctor}</div>
+        <div class="appt-time">🕐 ${d.scheduled_time ? new Date(d.scheduled_time).toLocaleString() : 'TBD'}</div>
+        <div style="font-size:12px;color:#64748b;margin-top:6px;">Specialty: ${specialty}</div>
+      </div>
+      ${d.message ? `<p style="font-size:13px;color:#374151;margin-top:12px;">${d.message}</p>` : ''}
+    </div>`;
+    toast('Appointment booked!', 'success');
+    loadHistory();
+  } catch(e) {
+    toast('Booking failed: ' + e.message, 'error');
+  }
+}
+
+// ── History ───────────────────────────────────────────────────────────────
+async function loadHistory() {
+  try {
+    const r = await fetch(`${apiBase}/get-history/${patient.id}`);
+    const d = await r.json();
+
+    document.getElementById('statReports').textContent = d.report_count || 0;
+    document.getElementById('statAppts').textContent = d.appt_count || 0;
+
+    if (document.getElementById('panel-history').classList.contains('active')) {
+      renderHistory(d);
+    }
+  } catch(e) {}
+}
+
+function renderHistory(d) {
+  const reports = d.reports || [];
+  const appts   = d.appointments || [];
+
+  if (!reports.length && !appts.length) {
+    document.getElementById('historyContent').innerHTML = `
+    <div class="empty-state"><div class="empty-state-icon">🗂</div>
+    <div class="empty-state-text">No records yet. Upload an X-ray or report to get started.</div></div>`;
+    return;
+  }
+
+  let html = '';
+
+  if (reports.length) {
+    html += `<div class="section-divider">Reports (${reports.length})</div>`;
+    html += reports.map(r => `
+    <div class="history-item" onclick='showReportDetail(${JSON.stringify(r)})'>
+      <div class="history-icon ${r.type}">${r.type === 'xray' ? '🩻' : '📋'}</div>
+      <div class="history-body">
+        <div class="history-diag">${r.diagnosis || 'No diagnosis'}</div>
+        <div class="history-date">${r.type?.toUpperCase()} · ${r.created_at ? new Date(r.created_at).toLocaleDateString() : 'Date unknown'}</div>
+        ${r.severity ? `<span class="badge badge-${r.severity === 'high' ? 'red' : r.severity === 'medium' ? 'yellow' : 'green'}" style="margin-top:4px;">${r.severity}</span>` : ''}
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
+        <div style="font-size:12px;color:#94a3b8;">${Math.round((r.confidence||0)*100)}%</div>
+        <div style="font-size:11px;color:#1a56db;font-weight:500;">View →</div>
+      </div>
+    </div>`).join('');
+  }
+
+  if (appts.length) {
+    html += `<div class="section-divider" style="margin-top:16px;">Appointments (${appts.length})</div>`;
+    html += appts.map(a => `
+    <div class="history-item" onclick='showApptDetail(${JSON.stringify(a)})'>
+      <div class="history-icon" style="background:#ede9fe;">📅</div>
+      <div class="history-body">
+        <div class="history-diag">Dr. ${a.doctor || 'Unknown'}</div>
+        <div class="history-date">${a.specialty} · ${a.date ? new Date(a.date).toLocaleDateString() : 'Date TBD'}</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
+        <span class="badge ${a.status === 'confirmed' ? 'badge-green' : 'badge-yellow'}">${a.status}</span>
+        <div style="font-size:11px;color:#1a56db;font-weight:500;">View →</div>
+      </div>
+    </div>`).join('');
+  }
+
+  document.getElementById('historyContent').innerHTML = html;
+}
+
+// ── Modal ─────────────────────────────────────────────────────────────────
+function openModal(title, bodyHtml) {
+  document.getElementById('modalTitle').innerHTML = title;
+  document.getElementById('modalBody').innerHTML = bodyHtml;
+  document.getElementById('modalOverlay').classList.add('show');
+  document.body.style.overflow = 'hidden';
+}
+function closeModal(e) {
+  if (e && e.target !== document.getElementById('modalOverlay')) return;
+  document.getElementById('modalOverlay').classList.remove('show');
+  document.body.style.overflow = '';
+}
+
+function showReportDetail(r) {
+  const conf = Math.round((r.confidence || 0) * 100);
+  const sevColor = { low:'#059669', medium:'#d97706', high:'#dc2626', unknown:'#64748b' }[r.severity] || '#64748b';
+  const abnorm = (r.abnormalities || []).length
+    ? r.abnormalities.map(a => `<div class="finding-item"><div class="finding-dot"></div><div>${a}</div></div>`).join('')
+    : '<p style="font-size:13px;color:#94a3b8;">None recorded</p>';
+
+  openModal(
+    `${r.type === 'xray' ? '🩻' : '📋'} ${r.type?.toUpperCase()} Report`,
+    `
+    <div class="detail-row"><span class="detail-label">Diagnosis</span><span class="detail-value" style="font-weight:600;color:#1a56db;">${r.diagnosis || 'N/A'}</span></div>
+    <div class="detail-row"><span class="detail-label">Severity</span><span class="detail-value" style="font-weight:600;color:${sevColor};">${(r.severity || 'unknown').toUpperCase()}</span></div>
+    <div class="detail-row"><span class="detail-label">Confidence</span>
+      <span class="detail-value">
+        ${conf}%
+        <div class="confidence-bar" style="width:140px;display:inline-block;margin-left:8px;vertical-align:middle;">
+          <div class="confidence-fill" style="width:${conf}%"></div>
+        </div>
+      </span>
+    </div>
+    <div class="detail-row"><span class="detail-label">Type</span><span class="detail-value">${r.type?.toUpperCase() || 'N/A'}</span></div>
+    <div class="detail-row"><span class="detail-label">Date</span><span class="detail-value">${r.created_at ? new Date(r.created_at).toLocaleString() : 'Unknown'}</span></div>
+    ${r.summary ? `<div class="detail-row" style="flex-direction:column;gap:6px;"><span class="detail-label">Summary</span><p style="font-size:13px;color:#374151;line-height:1.6;">${r.summary}</p></div>` : ''}
+    <div style="margin-top:14px;"><div class="section-divider">Abnormal Findings</div>${abnorm}</div>
+    ${r.gcs_uri ? `<div class="detail-row"><span class="detail-label">File</span><span class="detail-value" style="font-size:12px;word-break:break-all;color:#64748b;">${r.gcs_uri}</span></div>` : ''}
+    <div style="margin-top:16px;">
+      <button class="btn btn-primary" style="font-size:13px;" onclick="closeModal();switchTab('schedule')">📅 Book Follow-up Appointment</button>
+    </div>
+    <div class="disclaimer" style="margin-top:12px;">⚠️ Consult a licensed physician before following these recommendations.</div>
+    `
+  );
+}
+
+function showApptDetail(a) {
+  const statusColor = { confirmed:'#059669', pending:'#d97706', cancelled:'#dc2626' }[a.status] || '#64748b';
+  openModal(
+    `📅 Appointment — ${a.specialty || 'General'}`,
+    `
+    <div class="detail-row"><span class="detail-label">Doctor</span><span class="detail-value" style="font-weight:600;">Dr. ${a.doctor || 'Unknown'}</span></div>
+    <div class="detail-row"><span class="detail-label">Specialty</span><span class="detail-value">${a.specialty || 'General'}</span></div>
+    <div class="detail-row"><span class="detail-label">Date & Time</span><span class="detail-value">${a.date ? new Date(a.date).toLocaleString() : 'TBD'}</span></div>
+    <div class="detail-row"><span class="detail-label">Status</span><span class="detail-value" style="font-weight:600;color:${statusColor};">${(a.status || 'pending').toUpperCase()}</span></div>
+    ${a.google_event_id ? `<div class="detail-row"><span class="detail-label">Calendar ID</span><span class="detail-value" style="font-size:12px;color:#64748b;">${a.google_event_id}</span></div>` : ''}
+    <div class="detail-row"><span class="detail-label">Booked on</span><span class="detail-value">${a.created_at ? new Date(a.created_at).toLocaleString() : 'Unknown'}</span></div>
+    <div style="margin-top:16px;">
+      <button class="btn btn-primary" style="font-size:13px;" onclick="closeModal();switchTab('schedule')">📅 Book Another Appointment</button>
+    </div>
+    `
+  );
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────────
+function toast(msg, type = '') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast show ' + type;
+  setTimeout(() => el.className = 'toast', 3000);
+}
+</script>
+</body>
+</html>
